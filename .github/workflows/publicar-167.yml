@@ -1,0 +1,52 @@
+name: Publicar TGxTRIMUI 1.67 para TrimUI Smart Pro
+on:
+  push:
+    branches: [publicar-trimui-167]
+    paths: ['.github/workflows/publicar-167.yml']
+permissions:
+  contents: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Reconstruir y verificar los tres archivos
+        run: |
+          set -eu
+          cat partes/zip-0* > TGxTRIMUI-1.67-AES.zip
+          cat > "$RUNNER_TEMP/hashes" <<'HASH'
+          f4d96cd0cab86a621758dad0964696027fe4f01240ca7d2f89dc0d37b2d00b23  TGxTRIMUI-1.67-AES.zip
+          50d0cfdb9dc4447de0cac9a18403a38c69e2b91fdbb692b93801069eb9d2f331  TGxTRIMUI-AES.sig
+          2a04f7ec57569fd9eeb2d2380e04eac43898de7a4154c391580b7c8c3fb9abde  TGxTRIMUI-AES.tgup
+          HASH
+          sha256sum -c "$RUNNER_TEMP/hashes"
+          unzip -tq TGxTRIMUI-1.67-AES.zip
+      - name: Publicar versión estable
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          cat > "$RUNNER_TEMP/notas.md" <<'NOTAS'
+          **Para instalar o actualizar desde la 1.66, descarga únicamente TGxTRIMUI-1.67-AES.zip.** Compatible con TrimUI Smart Pro con sistema original.
+
+          1. Cierra la aplicación y respalda la carpeta `Data/ports/tgxtrimui` si ya la tienes.
+          2. Copia las carpetas `Apps` y `Data` a la raíz de la SD. Combina las carpetas y conserva tu configuración y sesión.
+          3. Abre TGxTRIMUI desde Apps. En el primer inicio configura Telegram con tu propio API ID y API hash.
+
+          Incluye chats, Tienda, Classic, descargas simultáneas y catálogo multimedia cifrado. Xbox cuenta con 180 fichas de ScreenScraper y 140 portadas adicionales de SteamGridDB. Los juegos de Xbox se pueden descargar y transferir a otro equipo. La consola no los ejecuta.
+
+          A partir de esta versión se pueden consultar actualizaciones al inicio y desde Ajustes. Los archivos .sig y .tgup son para el actualizador integrado.
+          NOTAS
+          gh release create v1.67 TGxTRIMUI-1.67-AES.zip TGxTRIMUI-AES.sig TGxTRIMUI-AES.tgup --repo enryutddxd/TGxTRIMUI --target 69c475c74e0dba5fc37997f587b55b4983631fe1 --latest --title "TGxTRIMUI 1.67 AES para TrimUI Smart Pro" --notes-file "$RUNNER_TEMP/notas.md"
+      - name: Verificar los enlaces públicos del actualizador y de instalación
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/verificar"
+          cd "$RUNNER_TEMP/verificar"
+          for f in TGxTRIMUI-AES.sig TGxTRIMUI-AES.tgup TGxTRIMUI-1.67-AES.zip; do
+            curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 "https://github.com/enryutddxd/TGxTRIMUI/releases/latest/download/$f" -o "$f"
+          done
+          sha256sum -c "$RUNNER_TEMP/hashes"
