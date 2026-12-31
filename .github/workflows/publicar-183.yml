@@ -1,0 +1,55 @@
+name: Publicar NOVA Ports TSP 1.68.3
+on:
+  push:
+    branches: [publicar-trimui-183]
+    paths: ['.github/workflows/publicar-183.yml']
+permissions:
+  contents: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validar el paquete de instalación y la actualización
+        run: |
+          set -eu
+          cat partes/zip-* > NOVA-Ports-TSP-1.68.3-AES.zip
+          cat partes/tgup-* > TGxTRIMUI-AES.tgup
+          cat partes/sig-* > TGxTRIMUI-AES.sig
+          cat > "$RUNNER_TEMP/sumas" <<'SUMAS'
+          5bbc8b218ae7fba404eb3d5e2664dd653206a537bb5ae6ca7cb13731c9708dcb  NOVA-Ports-TSP-1.68.3-AES.zip
+          1d8e45c6109426ef63c81c3e74e1c01bfab9ed4b091d10ac36577ca0099c26ed  TGxTRIMUI-AES.sig
+          763618522ef7bcfc51c6b9b09cc4c0e6c398e32db8d2d2fe133d875b7305ac43  TGxTRIMUI-AES.tgup
+          SUMAS
+          sha256sum -c "$RUNNER_TEMP/sumas"
+          unzip -tq NOVA-Ports-TSP-1.68.3-AES.zip
+          unzip -p NOVA-Ports-TSP-1.68.3-AES.zip Data/ports/novaportstsp/portadas.dat | sha256sum | grep '^aca2a6ce677bb172363a4a8321a79be519d6d311446f6898df5d8bf414e43cea '
+          test "$(stat -c%s TGxTRIMUI-AES.sig)" = 100
+          test "$(stat -c%s TGxTRIMUI-AES.tgup)" -le 33554432
+      - name: Publicar para Trimui Smart Pro
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          test "$(gh api repos/$GITHUB_REPOSITORY/releases/latest --jq .tag_name)" = v1.67
+          cat > "$RUNNER_TEMP/notas" <<'NOTAS'
+          **Trimui Smart Pro con sistema original**
+
+          **Si usas TGxTRIMUI 1.67 AES**, respalda las carpetas Apps/TGxTRIMUI y Data/ports/tgxtrimui. Conéctate al Wi-Fi y abre la aplicación. Acepta el aviso o usa Ajustes → Sistema → Buscar actualizaciones. Deja al menos 400 MB libres. No copies el ZIP encima de la versión anterior.
+
+          La actualización cambia los nombres de las carpetas a Apps/NOVAPortsTSP y Data/ports/novaportstsp y conserva la sesión y la configuración. Si ya existen carpetas de pruebas de NOVA, muévelas fuera de la tarjeta antes de actualizar. No apagues la consola durante la instalación. Si el menú aún muestra el icono anterior, reinicia la consola.
+
+          Las miniaturas de Classic se descargan en segundo plano con Wi-Fi. Si se cierra la app antes de terminar, la descarga se reanuda al volver a abrirla. Vuelve a entrar a Classic cuando finalice para usar las miniaturas sin conexión.
+
+          **Para una instalación limpia**, descarga solo NOVA-Ports-TSP-1.68.3-AES.zip y copia Apps y Data en la raíz de la tarjeta. Incluye las miniaturas. Los archivos .sig y .tgup son para la actualización automática.
+
+          NOVA muestra la versión en Ajustes → Sistema. Al iniciar solo avisa si hay una actualización disponible. La búsqueda manual muestra el resultado. Las descargas en pausa conservan el porcentaje en pantalla y se corrigió la etiqueta del 0 del teclado del PIN.
+          NOTAS
+          gh release create v1.68.3 --draft --target main --title 'NOVA Ports TSP 1.68.3 AES · Trimui Smart Pro' --notes-file "$RUNNER_TEMP/notas" NOVA-Ports-TSP-1.68.3-AES.zip TGxTRIMUI-AES.sig TGxTRIMUI-AES.tgup
+          mkdir "$RUNNER_TEMP/revision"
+          gh release download v1.68.3 -D "$RUNNER_TEMP/revision"
+          (cd "$RUNNER_TEMP/revision" && sha256sum -c "$RUNNER_TEMP/sumas")
+          gh release edit v1.68.3 --draft=false --latest
